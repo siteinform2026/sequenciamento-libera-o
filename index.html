@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle de Sequenciamento Linha</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background-color: #f4f6f9;
+    margin: 0;
+    padding-bottom: 60px;
+}
+
+.menu {
+    background: #343a40;
+    padding: 10px;
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+}
+
+.menu button {
+    background: #007bff;
+}
+
+.container {
+    max-width: 1100px;
+    margin: 20px auto;
+    background: #fff;
+    padding: 20px;
+    border-radius: 10px;
+}
+
+.form-group {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+input, select {
+    padding: 10px;
+    border-radius: 5px;
+    border: 1px solid #ccc;
+    flex: 1;
+}
+
+button {
+    padding: 8px 12px;
+    border: none;
+    color: white;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+button:hover {
+    transform: scale(1.05);
+    opacity: 0.9;
+}
+
+.add-btn { background-color: #28a745; }
+.delete-btn { background-color: red; }
+.clear-btn { background-color: #dc3545; }
+.export-btn { background-color: #17a2b8; }
+.edit-btn { background-color: #8B4513; }
+
+td button {
+    margin: 2px;
+    font-size: 12px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 10px;
+    border: 1px solid #ddd;
+    text-align: center;
+}
+
+th {
+    background-color: #007bff;
+    color: white;
+}
+
+.vermelho { background-color: #ff4d4d; color: white; }
+.amarelo { background-color: #ffd633; }
+.verde { background-color: #4CAF50; color: white; }
+
+.footer {
+    position: fixed;
+    bottom: 0;
+    width: 100%;
+    background: #343a40;
+    color: #fff;
+    text-align: center;
+    padding: 10px;
+    font-size: 14px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="menu">
+    <button onclick="salvar()">💾 Salvar</button>
+    <button onclick="exportarCSV()">📥 Exportar CSV</button>
+    <button onclick="compartilharCSV()">📤 Compartilhar</button>
+    <button class="clear-btn" onclick="limparTudo()">🗑 Limpar</button>
+</div>
+
+<div class="container">
+<h1 style="text-align:center;">CONTROLE DE SEQUENCIAMENTO LINHA</h1>
+
+<div class="form-group">
+    <input type="text" id="ordem" placeholder="Ordem de Produção">
+    <input type="text" id="sku" placeholder="SKU">
+    <input type="text" id="matriz" placeholder="Matriz / Associada">
+
+    <select id="linha">
+        <option value="">Linha</option>
+        <option>1</option>
+        <option>2</option>
+        <option>3</option>
+    </select>
+
+    <select id="sistema">
+        <option value="">Sistema</option>
+        <option>MII</option>
+        <option>SMF</option>
+    </select>
+
+    <select id="status">
+        <option value="">Status</option>
+        <option value="vermelho">Erro/Problema</option>
+        <option value="amarelo">Executando matriz</option>
+        <option value="verde">Liberado</option>
+    </select>
+
+    <select id="turno">
+        <option value="">Turno</option>
+        <option>Manhã</option>
+        <option>Tarde</option>
+        <option>Noite</option>
+    </select>
+
+    <button class="add-btn" onclick="adicionar()" id="btnAdicionar">Adicionar</button>
+</div>
+
+<table>
+<thead>
+<tr>
+    <th>Data/Hora</th>
+    <th>Turno</th>
+    <th>Linha</th>
+    <th>Ordem</th>
+    <th>SKU</th>
+    <th>Matriz / Associada</th>
+    <th>Sistema</th>
+    <th>Status</th>
+    <th>Editar / Excluir</th>
+</tr>
+</thead>
+<tbody id="tabela"></tbody>
+</table>
+</div>
+
+<div class="footer">
+    © 2026 Desenvolvido por Edson Carvalho
+</div>
+
+<script>
+let dados = JSON.parse(localStorage.getItem("producao")) || [];
+let editIndex = null;
+
+function salvar() {
+    localStorage.setItem("producao", JSON.stringify(dados));
+    alert("Dados salvos com sucesso!");
+}
+
+function formatarData() {
+    return new Date().toLocaleString("pt-BR");
+}
+
+function renderizar() {
+    const tabela = document.getElementById("tabela");
+    tabela.innerHTML = "";
+
+    dados.forEach((item, index) => {
+        let linha = tabela.insertRow();
+
+        linha.insertCell(0).innerText = item.dataHora;
+        linha.insertCell(1).innerText = item.turno;
+        linha.insertCell(2).innerText = item.linha;
+        linha.insertCell(3).innerText = item.ordem;
+        linha.insertCell(4).innerText = item.sku;
+        linha.insertCell(5).innerText = item.matriz;
+        linha.insertCell(6).innerText = item.sistema;
+
+        let statusCell = linha.insertCell(7);
+        statusCell.innerText = item.statusTexto;
+        statusCell.classList.add(item.statusClasse);
+
+        let acao = linha.insertCell(8);
+        acao.innerHTML = `
+            <button class="edit-btn" onclick="editar(${index})">✏️ Editar</button>
+            <button class="delete-btn" onclick="remover(${index})">🗑 Excluir</button>
+        `;
+    });
+}
+
+function adicionar() {
+    const ordem = document.getElementById("ordem").value.trim();
+    const sku = document.getElementById("sku").value.trim();
+    const matriz = document.getElementById("matriz").value.trim();
+    const linha = document.getElementById("linha").value;
+    const sistema = document.getElementById("sistema").value;
+    const statusSelect = document.getElementById("status");
+    const turno = document.getElementById("turno").value;
+
+    if (!ordem || !sku || !turno || !statusSelect.value || !sistema || !linha) {
+        alert("Preencha os campos obrigatórios!");
+        return;
+    }
+
+    const novo = {
+        dataHora: formatarData(),
+        turno,
+        linha,
+        ordem,
+        sku,
+        matriz,
+        sistema,
+        statusClasse: statusSelect.value,
+        statusTexto: statusSelect.options[statusSelect.selectedIndex].text
+    };
+
+    if (editIndex !== null) {
+        dados[editIndex] = novo;
+        editIndex = null;
+        document.getElementById("btnAdicionar").innerText = "Adicionar";
+    } else {
+        dados.push(novo);
+    }
+
+    salvar();
+    renderizar();
+    limparCampos();
+}
+
+function editar(index) {
+    const item = dados[index];
+
+    document.getElementById("ordem").value = item.ordem;
+    document.getElementById("sku").value = item.sku;
+    document.getElementById("matriz").value = item.matriz;
+    document.getElementById("linha").value = item.linha;
+    document.getElementById("sistema").value = item.sistema;
+    document.getElementById("status").value = item.statusClasse;
+    document.getElementById("turno").value = item.turno;
+
+    editIndex = index;
+    document.getElementById("btnAdicionar").innerText = "Atualizar";
+}
+
+function remover(index) {
+    dados.splice(index, 1);
+    salvar();
+    renderizar();
+}
+
+function limparTudo() {
+    if (confirm("Deseja apagar todo histórico?")) {
+        dados = [];
+        salvar();
+        renderizar();
+    }
+}
+
+function limparCampos() {
+    document.getElementById("ordem").value = "";
+    document.getElementById("sku").value = "";
+    document.getElementById("matriz").value = "";
+    document.getElementById("linha").value = "";
+    document.getElementById("sistema").value = "";
+    document.getElementById("status").value = "";
+    document.getElementById("turno").value = "";
+}
+
+function gerarCSV() {
+    let csv = "Data/Hora,Turno,Linha,Ordem,SKU,Matriz/Associada,Sistema,Status\n";
+
+    dados.forEach(item => {
+        csv += `${item.dataHora},${item.turno},${item.linha},${item.ordem},${item.sku},${item.matriz},${item.sistema},${item.statusTexto}\n`;
+    });
+
+    return csv;
+}
+
+function exportarCSV() {
+    const blob = new Blob([gerarCSV()], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "historico_producao.csv";
+    a.click();
+}
+
+function compartilharCSV() {
+    const csv = gerarCSV();
+    const url = "https://wa.me/?text=" + encodeURIComponent(csv);
+    window.open(url, "_blank");
+}
+
+renderizar();
+</script>
+
+</body>
+</html>
